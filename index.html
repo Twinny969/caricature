@@ -1,4 +1,4 @@
-<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -12,7 +12,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
     
     <style>
-        /* Your requested mobile styling */
+        /* Mobile-first styling */
         * {
             -webkit-tap-highlight-color: transparent;
             user-select: none;
@@ -87,10 +87,10 @@
     <canvas id="mainCanvas"></canvas>
 
     <div class="menu">
-        <button onclick="distort('eyes', 1.6)">👁️ Big Eyes</button>
-        <button onclick="distort('mouth', 1.8)">👄 Huge Smile</button>
-        <button onclick="distort('nose', 2.0)">👃 Gonzo Nose</button>
-        <button onclick="distort('chin', 1.7)">🧔 Funny Chin</button>
+        <button onclick="distort('eyes', 1.8)">👁️ Big Eyes</button>
+        <button onclick="distort('mouth', 2.0)">👄 Huge Smile</button>
+        <button onclick="distort('nose', 2.2)">👃 Gonzo Nose</button>
+        <button onclick="distort('head', 1.4)">👽 Big Head</button>
         <button onclick="applyFilter('sketch')">🎨 Sketch Style</button>
         <button onclick="resetImage()" class="btn-reset">🔄 Reset Photo</button>
         <button onclick="downloadImage()" class="btn-save">💾 Save to Gallery</button>
@@ -104,92 +104,7 @@
     const status = document.getElementById('status');
     let imgElement = null;
 
-    // Load AI Models from GitHub source
-    async function loadModels() {
-        const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
-        try {
-            await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-            await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-            status.innerText = "AI Ready! Upload a selfie.";
-        } catch (e) {
-            status.innerText = "Error loading AI. Refresh the page.";
-        }
-    }
-    loadModels();
-
-    // Image Upload Handling
-    imageUpload.addEventListener('change', async () => {
-        const file = imageUpload.files[0];
-        if (!file) return;
-        
-        status.innerText = "Processing Image...";
-        imgElement = await faceapi.bufferToImage(file);
-        
-        // Setup Canvas dimensions
-        canvas.width = imgElement.width;
-        canvas.height = imgElement.height;
-        ctx.drawImage(imgElement, 0, 0);
-        status.innerText = "Photo Ready!";
-    });
-
-    // Feature Distortion (The Caricature Logic)
-    async function distort(feature, scale) {
-        if (!imgElement) return alert("Upload a photo first!");
-        status.innerText = "Applying effect...";
-
-        const detections = await faceapi.detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks();
-        
-        if (!detections) {
-            status.innerText = "Face not found! Try better light.";
-            return;
-        }
-
-        const landmarks = detections.landmarks;
-        let points = [];
-
-        if (feature === 'eyes') points = [...landmarks.getLeftEye(), ...landmarks.getRightEye()];
-        if (feature === 'mouth') points = landmarks.getMouth();
-        if (feature === 'nose') points = landmarks.getNose();
-        if (feature === 'chin') points = landmarks.getJawOutline().slice(7, 10);
-
-        points.forEach(p => {
-            const size = 65 * scale; 
-            ctx.drawImage(canvas, p.x - size/4, p.y - size/4, size/2, size/2, p.x - size/2, p.y - size/2, size, size);
-        });
-
-        status.innerText = "Effect Applied!";
-    }
-
-    function applyFilter(type) {
-        if (!imgElement) return;
-        ctx.filter = 'grayscale(100%) contrast(300%) brightness(110%)';
-        ctx.drawImage(canvas, 0, 0);
-        ctx.filter = 'none';
-        status.innerText = "Sketch Ready!";
-    }
-
-    function resetImage() {
-        if (imgElement) {
-            ctx.drawImage(imgElement, 0, 0);
-            status.innerText = "Reset Done.";
-        }
-    }
-
-    function downloadImage() {
-        if (!imgElement) return;
-        const link = document.createElement('a');
-        link.download = 'caricature.png';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        status.innerText = "Saved!";
-    }
-</script>
-    const imageUpload = document.getElementById('imageUpload');
-    const canvas = document.getElementById('mainCanvas');
-    const ctx = canvas.getContext('2d');
-    const status = document.getElementById('status');
-    let imgElement = null;
-
+    // Load AI Models
     async function loadModels() {
         const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
         try {
@@ -202,17 +117,21 @@
     }
     loadModels();
 
+    // Handle Upload
     imageUpload.addEventListener('change', async () => {
         const file = imageUpload.files[0];
         if (!file) return;
         status.innerText = "Processing Image...";
         imgElement = await faceapi.bufferToImage(file);
+        
+        // Use natural image size for canvas
         canvas.width = imgElement.width;
         canvas.height = imgElement.height;
         ctx.drawImage(imgElement, 0, 0);
         status.innerText = "Photo Ready!";
     });
 
+    // Aggressive Distortion Logic
     async function distort(feature, scale) {
         if (!imgElement) return alert("Upload a photo first!");
         status.innerText = "Caricaturing...";
@@ -226,34 +145,43 @@
 
         const landmarks = detections.landmarks;
         let points = [];
+        let areaMultiplier = 0.15; // Standard size
 
-        // Define feature points
-        if (feature === 'eyes') points = [landmarks.getLeftEye()[0], landmarks.getRightEye()[3]];
-        if (feature === 'mouth') points = [landmarks.getMouth()[0], landmarks.getMouth()[6]];
-        if (feature === 'nose') points = [landmarks.getNose()[6]];
-        if (feature === 'chin') points = [landmarks.getJawOutline()[8]];
+        if (feature === 'eyes') {
+            points = [landmarks.getLeftEye()[0], landmarks.getRightEye()[3]];
+            areaMultiplier = 0.2;
+        }
+        if (feature === 'mouth') {
+            points = [landmarks.getMouth()[0], landmarks.getMouth()[6]];
+            areaMultiplier = 0.25;
+        }
+        if (feature === 'nose') {
+            points = [landmarks.getNose()[6]];
+            areaMultiplier = 0.25;
+        }
+        if (feature === 'head') {
+            points = [landmarks.getNose()[0]]; // Top of nose/forehead area
+            areaMultiplier = 0.6; // Much larger area for the whole head
+        }
 
         points.forEach(p => {
-            // WE INCREASED THE SIZE HERE:
-            // This defines how much of the surrounding face we "grab" to stretch
-            const areaSize = canvas.width * 0.2; // 20% of the image width
+            const areaSize = canvas.width * areaMultiplier; 
             const targetSize = areaSize * scale;
 
-            // Step 1: Grab the face part
-            // Step 2: Draw it back down larger (centered)
+            // Create a magnifying effect
             ctx.drawImage(
                 canvas, 
-                p.x - areaSize/2, p.y - areaSize/2, areaSize, areaSize, // Source
-                p.x - targetSize/2, p.y - targetSize/2, targetSize, targetSize // Destination (larger)
+                p.x - areaSize/2, p.y - areaSize/2, areaSize, areaSize, 
+                p.x - targetSize/2, p.y - targetSize/2, targetSize, targetSize
             );
         });
 
-        status.innerText = "Done! Look at that " + feature + "!";
+        status.innerText = "Done! Tap Save.";
     }
 
     function applyFilter(type) {
         if (!imgElement) return;
-        ctx.filter = 'grayscale(100%) contrast(300%) brightness(110%)';
+        ctx.filter = 'grayscale(100%) contrast(400%) brightness(120%)';
         ctx.drawImage(canvas, 0, 0);
         ctx.filter = 'none';
         status.innerText = "Sketch Ready!";
@@ -269,12 +197,12 @@
     function downloadImage() {
         if (!imgElement) return;
         const link = document.createElement('a');
-        link.download = 'caricature.png';
+        link.download = 'my-caricature.png';
         link.href = canvas.toDataURL('image/png');
         link.click();
-        status.innerText = "Saved!";
+        status.innerText = "Saved to Downloads!";
     }
 </script>
-    
+
 </body>
 </html>
