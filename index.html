@@ -184,6 +184,97 @@
         status.innerText = "Saved!";
     }
 </script>
+    const imageUpload = document.getElementById('imageUpload');
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const status = document.getElementById('status');
+    let imgElement = null;
 
+    async function loadModels() {
+        const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
+        try {
+            await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+            status.innerText = "AI Ready! Upload a selfie.";
+        } catch (e) {
+            status.innerText = "Error loading AI. Refresh page.";
+        }
+    }
+    loadModels();
+
+    imageUpload.addEventListener('change', async () => {
+        const file = imageUpload.files[0];
+        if (!file) return;
+        status.innerText = "Processing Image...";
+        imgElement = await faceapi.bufferToImage(file);
+        canvas.width = imgElement.width;
+        canvas.height = imgElement.height;
+        ctx.drawImage(imgElement, 0, 0);
+        status.innerText = "Photo Ready!";
+    });
+
+    async function distort(feature, scale) {
+        if (!imgElement) return alert("Upload a photo first!");
+        status.innerText = "Caricaturing...";
+
+        const detections = await faceapi.detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks();
+        
+        if (!detections) {
+            status.innerText = "Face not found! Try better light.";
+            return;
+        }
+
+        const landmarks = detections.landmarks;
+        let points = [];
+
+        // Define feature points
+        if (feature === 'eyes') points = [landmarks.getLeftEye()[0], landmarks.getRightEye()[3]];
+        if (feature === 'mouth') points = [landmarks.getMouth()[0], landmarks.getMouth()[6]];
+        if (feature === 'nose') points = [landmarks.getNose()[6]];
+        if (feature === 'chin') points = [landmarks.getJawOutline()[8]];
+
+        points.forEach(p => {
+            // WE INCREASED THE SIZE HERE:
+            // This defines how much of the surrounding face we "grab" to stretch
+            const areaSize = canvas.width * 0.2; // 20% of the image width
+            const targetSize = areaSize * scale;
+
+            // Step 1: Grab the face part
+            // Step 2: Draw it back down larger (centered)
+            ctx.drawImage(
+                canvas, 
+                p.x - areaSize/2, p.y - areaSize/2, areaSize, areaSize, // Source
+                p.x - targetSize/2, p.y - targetSize/2, targetSize, targetSize // Destination (larger)
+            );
+        });
+
+        status.innerText = "Done! Look at that " + feature + "!";
+    }
+
+    function applyFilter(type) {
+        if (!imgElement) return;
+        ctx.filter = 'grayscale(100%) contrast(300%) brightness(110%)';
+        ctx.drawImage(canvas, 0, 0);
+        ctx.filter = 'none';
+        status.innerText = "Sketch Ready!";
+    }
+
+    function resetImage() {
+        if (imgElement) {
+            ctx.drawImage(imgElement, 0, 0);
+            status.innerText = "Reset Done.";
+        }
+    }
+
+    function downloadImage() {
+        if (!imgElement) return;
+        const link = document.createElement('a');
+        link.download = 'caricature.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        status.innerText = "Saved!";
+    }
+</script>
+    
 </body>
 </html>
