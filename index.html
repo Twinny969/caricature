@@ -3,205 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>AI Caricature Maker</title>
-    
+    <title>Caricature Maker v3</title>
     <meta name="theme-color" content="#1a1a1a">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
-
     <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-    
     <style>
-        /* Mobile-first styling and your requested prevent-zoom settings */
-        * {
-            -webkit-tap-highlight-color: transparent;
-            user-select: none;
-            box-sizing: border-box;
-        }
-
-        body { 
-            font-family: 'Segoe UI', Roboto, sans-serif; 
-            text-align: center; 
-            background: #1a1a1a; 
-            color: white; 
-            margin: 0; 
-            padding: 15px;
-        }
-
-        .container { max-width: 500px; margin: auto; }
-
-        canvas { 
-            width: 100%; 
-            border-radius: 12px; 
-            background: #333; 
-            margin: 15px 0; 
-            border: 2px solid #444; 
-            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
-        }
-
-        .menu { 
-            display: grid; 
-            grid-template-columns: 1fr 1fr; 
-            gap: 12px; 
-            padding-bottom: 30px;
-        }
-
-        button { 
-            padding: 15px 5px; 
-            border: none; 
-            border-radius: 10px; 
-            background: #3498db; 
-            color: white; 
-            font-weight: bold; 
-            font-size: 14px;
-            box-shadow: 0 4px #2980b9;
-        }
-
-        button:active {
-            transform: translateY(2px);
-            box-shadow: 0 2px #2980b9;
-        }
-
-        .btn-save { background: #27ae60; box-shadow: 0 4px #1e8449; grid-column: span 2; margin-top: 10px; font-size: 18px; }
-        .btn-reset { background: #e74c3c; box-shadow: 0 4px #c0392b; grid-column: span 2; }
-        
-        input[type="file"] { 
-            background: #333; 
-            padding: 15px; 
-            width: 100%; 
-            border-radius: 8px; 
-            color: white;
-            margin-bottom: 10px;
-        }
-
-        #status { color: #f1c40f; font-weight: bold; margin: 10px 0; min-height: 20px; }
+        * { -webkit-tap-highlight-color: transparent; user-select: none; box-sizing: border-box; }
+        body { font-family: sans-serif; text-align: center; background: #1a1a1a; color: white; margin: 0; padding: 15px; }
+        canvas { width: 100%; border-radius: 12px; background: #333; margin: 15px 0; border: 2px solid #444; }
+        .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 15px; border: none; border-radius: 10px; background: #3498db; color: white; font-weight: bold; }
+        .btn-save { background: #27ae60; grid-column: span 2; margin-top: 10px; }
+        .btn-reset { background: #e74c3c; grid-column: span 2; }
+        input { background: #333; padding: 10px; width: 100%; color: white; border-radius: 8px; }
+        #status { color: #f1c40f; margin: 10px 0; font-weight: bold; }
     </style>
 </head>
 <body>
 
-<div class="container">
     <h1>Caricature Maker</h1>
-    <p id="status">Connecting to AI...</p>
-    
+    <p id="status">Waking up AI...</p>
     <input type="file" id="imageUpload" accept="image/*">
     <canvas id="mainCanvas"></canvas>
 
     <div class="menu">
-        <button onclick="distort('eyes', 1.9)">👁️ Big Eyes</button>
-        <button onclick="distort('mouth', 2.2)">👄 Huge Smile</button>
-        <button onclick="distort('nose', 2.5)">👃 Gonzo Nose</button>
-        <button onclick="distort('head', 1.5)">👽 Big Head</button>
-        <button onclick="applyFilter('sketch')">🎨 Sketch Style</button>
-        <button onclick="resetImage()" class="btn-reset">🔄 Reset Photo</button>
-        <button onclick="downloadImage()" class="btn-save">💾 Save to Gallery</button>
+        <button onclick="distort(1.8)">👁️ Big Eyes</button>
+        <button onclick="distort(2.2)">👄 Big Smile</button>
+        <button onclick="applySketch()">🎨 Sketch</button>
+        <button onclick="resetImg()" class="btn-reset">🔄 Reset</button>
+        <button onclick="saveImg()" class="btn-save">💾 Save to Gallery</button>
     </div>
-</div>
 
 <script>
-    const imageUpload = document.getElementById('imageUpload');
+    const status = document.getElementById('status');
     const canvas = document.getElementById('mainCanvas');
     const ctx = canvas.getContext('2d');
-    const status = document.getElementById('status');
-    let imgElement = null;
+    let imgFile = null;
 
-    // Direct stable source for AI models
-    async function loadModels() {
-        const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    // We are using a more compatible model link
+    async function init() {
+        const URL = "https://raw.githubusercontent.com/ml5js/ml5-data-and-models/main/models/faceapi/";
         try {
-            await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-            await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+            await faceapi.nets.ssdMobilenetv1.loadFromUri(URL);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(URL);
             status.innerText = "AI Ready! Upload a selfie.";
         } catch (e) {
-            status.innerText = "AI Error. Try Incognito Mode.";
-            console.error(e);
+            status.innerText = "AI Offline. Try using a Wi-Fi connection.";
         }
     }
-    loadModels();
+    init();
 
-    // Image Upload
-    imageUpload.addEventListener('change', async () => {
-        const file = imageUpload.files[0];
-        if (!file) return;
-        status.innerText = "Loading Image...";
-        imgElement = await faceapi.bufferToImage(file);
-        
-        canvas.width = imgElement.width;
-        canvas.height = imgElement.height;
-        ctx.drawImage(imgElement, 0, 0);
-        status.innerText = "Photo Ready!";
+    document.getElementById('imageUpload').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        imgFile = await faceapi.bufferToImage(file);
+        canvas.width = imgFile.width;
+        canvas.height = imgFile.height;
+        ctx.drawImage(imgFile, 0, 0);
+        status.innerText = "Photo loaded.";
     });
 
-    // High-impact Distortion
-    async function distort(feature, scale) {
-        if (!imgElement) return alert("Upload a photo first!");
-        status.innerText = "Drawing caricature...";
+    async function distort(scale) {
+        if (!imgFile) return;
+        status.innerText = "Processing...";
+        const face = await faceapi.detectSingleFace(canvas).withFaceLandmarks();
+        if (!face) { status.innerText = "Face not found!"; return; }
 
-        const detections = await faceapi.detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks();
-        
-        if (!detections) {
-            status.innerText = "No face found! Try better light.";
-            return;
-        }
-
-        const landmarks = detections.landmarks;
-        let points = [];
-        let areaMultiplier = 0.2; 
-
-        if (feature === 'eyes') {
-            points = [landmarks.getLeftEye()[0], landmarks.getRightEye()[3]];
-            areaMultiplier = 0.25;
-        }
-        if (feature === 'mouth') {
-            points = [landmarks.getMouth()[3]]; 
-            areaMultiplier = 0.35;
-        }
-        if (feature === 'nose') {
-            points = [landmarks.getNose()[6]];
-            areaMultiplier = 0.3;
-        }
-        if (feature === 'head') {
-            points = [landmarks.getNose()[0]]; 
-            areaMultiplier = 0.7; 
-        }
-
-        points.forEach(p => {
-            const areaSize = canvas.width * areaMultiplier; 
-            const targetSize = areaSize * scale;
-
-            ctx.drawImage(
-                canvas, 
-                p.x - areaSize/2, p.y - areaSize/2, areaSize, areaSize, 
-                p.x - targetSize/2, p.y - targetSize/2, targetSize, targetSize
-            );
+        const parts = [face.landmarks.getLeftEye(), face.landmarks.getRightEye(), face.landmarks.getMouth()];
+        parts.forEach(p => {
+            const center = p[0];
+            const size = canvas.width * 0.25;
+            const zoom = size * scale;
+            ctx.drawImage(canvas, center.x - size/2, center.y - size/2, size, size, center.x - zoom/2, center.y - zoom/2, zoom, zoom);
         });
-
         status.innerText = "Done!";
     }
 
-    function applyFilter(type) {
-        if (!imgElement) return;
-        ctx.filter = 'grayscale(100%) contrast(400%) brightness(120%)';
+    function applySketch() {
+        ctx.filter = 'grayscale(100%) contrast(500%)';
         ctx.drawImage(canvas, 0, 0);
         ctx.filter = 'none';
-        status.innerText = "Sketch Ready!";
     }
 
-    function resetImage() {
-        if (imgElement) {
-            ctx.drawImage(imgElement, 0, 0);
-            status.innerText = "Reset Done.";
-        }
-    }
-
-    function downloadImage() {
-        if (!imgElement) return;
+    function resetImg() { ctx.drawImage(imgFile, 0, 0); }
+    
+    function saveImg() {
         const link = document.createElement('a');
-        link.download = 'caricature.png';
-        link.href = canvas.toDataURL('image/png');
+        link.download = 'funny.png';
+        link.href = canvas.toDataURL();
         link.click();
-        status.innerText = "Saved!";
     }
 </script>
-
 </body>
 </html>
