@@ -1,0 +1,189 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Caricature Maker</title>
+    
+    <meta name="theme-color" content="#1a1a1a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    
+    <style>
+        /* Your requested mobile styling */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            text-align: center; 
+            background: #1a1a1a; 
+            color: white; 
+            margin: 0; 
+            padding: 15px;
+        }
+
+        .container { max-width: 500px; margin: auto; }
+
+        canvas { 
+            width: 100%; 
+            border-radius: 12px; 
+            background: #333; 
+            margin: 15px 0; 
+            border: 2px solid #444; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .menu { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 12px; 
+            padding-bottom: 30px;
+        }
+
+        button { 
+            padding: 15px 5px; 
+            border: none; 
+            border-radius: 10px; 
+            background: #3498db; 
+            color: white; 
+            font-weight: bold; 
+            font-size: 14px;
+            box-shadow: 0 4px #2980b9;
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px #2980b9;
+        }
+
+        .btn-save { background: #27ae60; box-shadow: 0 4px #1e8449; grid-column: span 2; margin-top: 10px; font-size: 18px; }
+        .btn-reset { background: #e74c3c; box-shadow: 0 4px #c0392b; grid-column: span 2; }
+        
+        input[type="file"] { 
+            background: #333; 
+            padding: 15px; 
+            width: 100%; 
+            border-radius: 8px; 
+            color: white;
+            margin-bottom: 10px;
+        }
+
+        #status { color: #f1c40f; font-weight: bold; margin: 10px 0; min-height: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Caricature Maker</h1>
+    <p id="status">Loading AI Models...</p>
+    
+    <input type="file" id="imageUpload" accept="image/*">
+    <canvas id="mainCanvas"></canvas>
+
+    <div class="menu">
+        <button onclick="distort('eyes', 1.6)">👁️ Big Eyes</button>
+        <button onclick="distort('mouth', 1.8)">👄 Huge Smile</button>
+        <button onclick="distort('nose', 2.0)">👃 Gonzo Nose</button>
+        <button onclick="distort('chin', 1.7)">🧔 Funny Chin</button>
+        <button onclick="applyFilter('sketch')">🎨 Sketch Style</button>
+        <button onclick="resetImage()" class="btn-reset">🔄 Reset Photo</button>
+        <button onclick="downloadImage()" class="btn-save">💾 Save to Gallery</button>
+    </div>
+</div>
+
+<script>
+    const imageUpload = document.getElementById('imageUpload');
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const status = document.getElementById('status');
+    let imgElement = null;
+
+    // Load AI Models from GitHub source
+    async function loadModels() {
+        const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
+        try {
+            await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+            status.innerText = "AI Ready! Upload a selfie.";
+        } catch (e) {
+            status.innerText = "Error loading AI. Refresh the page.";
+        }
+    }
+    loadModels();
+
+    // Image Upload Handling
+    imageUpload.addEventListener('change', async () => {
+        const file = imageUpload.files[0];
+        if (!file) return;
+        
+        status.innerText = "Processing Image...";
+        imgElement = await faceapi.bufferToImage(file);
+        
+        // Setup Canvas dimensions
+        canvas.width = imgElement.width;
+        canvas.height = imgElement.height;
+        ctx.drawImage(imgElement, 0, 0);
+        status.innerText = "Photo Ready!";
+    });
+
+    // Feature Distortion (The Caricature Logic)
+    async function distort(feature, scale) {
+        if (!imgElement) return alert("Upload a photo first!");
+        status.innerText = "Applying effect...";
+
+        const detections = await faceapi.detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks();
+        
+        if (!detections) {
+            status.innerText = "Face not found! Try better light.";
+            return;
+        }
+
+        const landmarks = detections.landmarks;
+        let points = [];
+
+        if (feature === 'eyes') points = [...landmarks.getLeftEye(), ...landmarks.getRightEye()];
+        if (feature === 'mouth') points = landmarks.getMouth();
+        if (feature === 'nose') points = landmarks.getNose();
+        if (feature === 'chin') points = landmarks.getJawOutline().slice(7, 10);
+
+        points.forEach(p => {
+            const size = 65 * scale; 
+            ctx.drawImage(canvas, p.x - size/4, p.y - size/4, size/2, size/2, p.x - size/2, p.y - size/2, size, size);
+        });
+
+        status.innerText = "Effect Applied!";
+    }
+
+    function applyFilter(type) {
+        if (!imgElement) return;
+        ctx.filter = 'grayscale(100%) contrast(300%) brightness(110%)';
+        ctx.drawImage(canvas, 0, 0);
+        ctx.filter = 'none';
+        status.innerText = "Sketch Ready!";
+    }
+
+    function resetImage() {
+        if (imgElement) {
+            ctx.drawImage(imgElement, 0, 0);
+            status.innerText = "Reset Done.";
+        }
+    }
+
+    function downloadImage() {
+        if (!imgElement) return;
+        const link = document.createElement('a');
+        link.download = 'caricature.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        status.innerText = "Saved!";
+    }
+</script>
+
+</body>
+</html>
