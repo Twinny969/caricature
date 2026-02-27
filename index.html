@@ -12,7 +12,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
     
     <style>
-        /* Mobile-first styling */
+        /* Mobile-first styling and your requested prevent-zoom settings */
         * {
             -webkit-tap-highlight-color: transparent;
             user-select: none;
@@ -81,16 +81,16 @@
 
 <div class="container">
     <h1>Caricature Maker</h1>
-    <p id="status">Loading AI Models...</p>
+    <p id="status">Connecting to AI...</p>
     
     <input type="file" id="imageUpload" accept="image/*">
     <canvas id="mainCanvas"></canvas>
 
     <div class="menu">
-        <button onclick="distort('eyes', 1.8)">👁️ Big Eyes</button>
-        <button onclick="distort('mouth', 2.0)">👄 Huge Smile</button>
-        <button onclick="distort('nose', 2.2)">👃 Gonzo Nose</button>
-        <button onclick="distort('head', 1.4)">👽 Big Head</button>
+        <button onclick="distort('eyes', 1.9)">👁️ Big Eyes</button>
+        <button onclick="distort('mouth', 2.2)">👄 Huge Smile</button>
+        <button onclick="distort('nose', 2.5)">👃 Gonzo Nose</button>
+        <button onclick="distort('head', 1.5)">👽 Big Head</button>
         <button onclick="applyFilter('sketch')">🎨 Sketch Style</button>
         <button onclick="resetImage()" class="btn-reset">🔄 Reset Photo</button>
         <button onclick="downloadImage()" class="btn-save">💾 Save to Gallery</button>
@@ -104,71 +104,70 @@
     const status = document.getElementById('status');
     let imgElement = null;
 
-    // Load AI Models
+    // Direct stable source for AI models
     async function loadModels() {
-        const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
+        const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
         try {
             await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
             await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
             status.innerText = "AI Ready! Upload a selfie.";
         } catch (e) {
-            status.innerText = "Error loading AI. Refresh page.";
+            status.innerText = "AI Error. Try Incognito Mode.";
+            console.error(e);
         }
     }
     loadModels();
 
-    // Handle Upload
+    // Image Upload
     imageUpload.addEventListener('change', async () => {
         const file = imageUpload.files[0];
         if (!file) return;
-        status.innerText = "Processing Image...";
+        status.innerText = "Loading Image...";
         imgElement = await faceapi.bufferToImage(file);
         
-        // Use natural image size for canvas
         canvas.width = imgElement.width;
         canvas.height = imgElement.height;
         ctx.drawImage(imgElement, 0, 0);
         status.innerText = "Photo Ready!";
     });
 
-    // Aggressive Distortion Logic
+    // High-impact Distortion
     async function distort(feature, scale) {
         if (!imgElement) return alert("Upload a photo first!");
-        status.innerText = "Caricaturing...";
+        status.innerText = "Drawing caricature...";
 
         const detections = await faceapi.detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks();
         
         if (!detections) {
-            status.innerText = "Face not found! Try better light.";
+            status.innerText = "No face found! Try better light.";
             return;
         }
 
         const landmarks = detections.landmarks;
         let points = [];
-        let areaMultiplier = 0.15; // Standard size
+        let areaMultiplier = 0.2; 
 
         if (feature === 'eyes') {
             points = [landmarks.getLeftEye()[0], landmarks.getRightEye()[3]];
-            areaMultiplier = 0.2;
+            areaMultiplier = 0.25;
         }
         if (feature === 'mouth') {
-            points = [landmarks.getMouth()[0], landmarks.getMouth()[6]];
-            areaMultiplier = 0.25;
+            points = [landmarks.getMouth()[3]]; 
+            areaMultiplier = 0.35;
         }
         if (feature === 'nose') {
             points = [landmarks.getNose()[6]];
-            areaMultiplier = 0.25;
+            areaMultiplier = 0.3;
         }
         if (feature === 'head') {
-            points = [landmarks.getNose()[0]]; // Top of nose/forehead area
-            areaMultiplier = 0.6; // Much larger area for the whole head
+            points = [landmarks.getNose()[0]]; 
+            areaMultiplier = 0.7; 
         }
 
         points.forEach(p => {
             const areaSize = canvas.width * areaMultiplier; 
             const targetSize = areaSize * scale;
 
-            // Create a magnifying effect
             ctx.drawImage(
                 canvas, 
                 p.x - areaSize/2, p.y - areaSize/2, areaSize, areaSize, 
@@ -176,7 +175,7 @@
             );
         });
 
-        status.innerText = "Done! Tap Save.";
+        status.innerText = "Done!";
     }
 
     function applyFilter(type) {
@@ -197,10 +196,10 @@
     function downloadImage() {
         if (!imgElement) return;
         const link = document.createElement('a');
-        link.download = 'my-caricature.png';
+        link.download = 'caricature.png';
         link.href = canvas.toDataURL('image/png');
         link.click();
-        status.innerText = "Saved to Downloads!";
+        status.innerText = "Saved!";
     }
 </script>
 
